@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Monitor de Postura VR y Momento Lineal — Demo Android</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+      overscroll-behavior: none;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    .vr-eye-divider {
+      box-shadow: inset -1px 0 0 rgba(148, 163, 184, 0.25);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-500/30">
+
+  <!-- MAIN DASHBOARD VIEW -->
+  <div id="dashboardView" class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex h-3 w-3 rounded-full bg-cyan-400 animate-pulse" id="statusDot"></span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Monitor de Postura VR y Momento Lineal</h1>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+          Retroalimentaci&oacute;n visual de postura general (sin sensores articulares) + momento lineal (p = m&middot;v)
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="sourceBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          Simulador Activo
+        </span>
+        <span id="recordBadge" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse">
+          REC 00:00
+        </span>
+      </div>
+    </header>
+
+    <!-- Primary Controls -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-4">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnStartSensors" class="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition cursor-pointer">
+          Activar Sensores del Tel&eacute;fono
+        </button>
+        <button id="btnSimulator" class="px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 font-semibold text-sm transition cursor-pointer">
+          Simulador: ON
+        </button>
+        <button id="btnCalibrate" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-semibold text-sm transition cursor-pointer">
+          Calibrar (Cero)
+        </button>
+        <button id="btnEnterVR" class="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-sm transition cursor-pointer">
+          Entrar a VR Pantalla Dividida
+        </button>
+        <div class="flex-1"></div>
+        <button id="btnRecord" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer">
+          Iniciar Grabaci&oacute;n
+        </button>
+        <button id="btnExportCSV" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-sm transition cursor-pointer disabled:opacity-40" disabled>
+          Exportar CSV (<span id="sampleCountLabel">0</span>)
+        </button>
+      </div>
+
+      <!-- Exercise & Physics Parameters -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800/80">
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Modo de Ejercicio</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="modeBalance" class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 cursor-pointer">
+              Equilibrio (Est&aacute;tico)
+            </button>
+            <button id="modeDynamic" class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700 cursor-pointer">
+              Din&aacute;mico (Movimiento)
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+          <div class="flex justify-between text-xs mb-1.5">
+            <label for="inputMass" class="font-medium text-slate-400">Masa Corporal (kg)</label>
+            <span id="massVal" class="mono text-cyan-300 font-semibold">70 kg</span>
+          </div>
+          <input id="inputMass" type="range" min="35" max="130" step="1" value="70" class="w-full accent-cyan-400 cursor-pointer" />
+        </div>
+
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+          <div class="flex justify-between text-xs mb-1.5">
+            <label for="inputLeak" class="font-medium text-slate-400">Integrador con Fuga (&alpha;)</label>
+            <span id="leakVal" class="mono text-emerald-300 font-semibold">0.970</span>
+          </div>
+          <input id="inputLeak" type="range" min="0.88" max="0.995" step="0.005" value="0.97" class="w-full accent-emerald-400 cursor-pointer" />
+        </div>
+
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+          <div class="flex justify-between text-xs mb-1.5">
+            <label for="inputDeadband" class="font-medium text-slate-400">Banda Muerta (m/s&sup2;)</label>
+            <span id="deadbandVal" class="mono text-amber-300 font-semibold">0.15</span>
+          </div>
+          <input id="inputDeadband" type="range" min="0.00" max="0.50" step="0.05" value="0.15" class="w-full accent-amber-400 cursor-pointer" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Live KPI Readouts -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+        <div class="text-xs font-medium text-slate-400">Alineaci&oacute;n Postural</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiAlignment" class="mono text-2xl font-bold text-emerald-300">100%</span>
+          <span id="kpiPostureBadge" class="text-xs font-semibold text-emerald-300">Recto</span>
+        </div>
+        <div class="mt-1.5 text-xs text-slate-500">Gu&iacute;a: <span id="kpiCue" class="text-slate-300">Postura estable</span></div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+        <div class="text-xs font-medium text-slate-400">Inclinaci&oacute;n (Frontal / Lateral)</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiTilt" class="mono text-xl sm:text-2xl font-bold text-indigo-300">0.0&deg; / 0.0&deg;</span>
+        </div>
+        <div class="mt-1.5 text-xs text-slate-500">Giro (Yaw): <span id="kpiYaw" class="mono text-slate-300">0.0&deg;</span></div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+        <div class="text-xs font-medium text-slate-400">Momento Lineal |p|</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiMomentum" class="mono text-2xl font-bold text-emerald-300">0.0</span>
+          <span class="text-xs text-slate-400">kg&middot;m/s</span>
+        </div>
+        <div class="mt-1.5 text-xs text-slate-500">Pico: <span id="kpiMomentumPeak" class="mono text-slate-300">0.0</span> kg&middot;m/s</div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+        <div class="text-xs font-medium text-slate-400">Giroscopio |&omega;| / Estabilidad</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiGyro" class="mono text-2xl font-bold text-cyan-300">0.00</span>
+          <span class="text-xs text-slate-400">rad/s</span>
+        </div>
+        <div class="mt-1.5 text-xs text-slate-500">RMS: <span id="kpiRms" class="mono text-slate-300">0.000</span> &middot; Pico: <span id="kpiGyroPeak" class="mono text-slate-300">0.00</span></div>
+      </div>
+    </section>
+
+    <!-- Intuitive Posture Representation + Target Bullseye -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Representaci&oacute;n Intuitiva de Postura General</h2>
+            <p class="text-xs text-slate-400">Vista frontal (inclinaci&oacute;n lateral) y vista lateral (inclinaci&oacute;n adelante/atr&aacute;s) frente al eje vertical ideal</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="flex items-center gap-1.5 text-emerald-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Recto (&le;5&deg;)
+            </span>
+            <span class="flex items-center gap-1.5 text-amber-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Leve (5&ndash;12&deg;)
+            </span>
+            <span class="flex items-center gap-1.5 text-rose-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> Desviado (&gt;12&deg;)
+            </span>
+          </div>
+        </div>
+        <div class="relative h-72 w-full bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+          <canvas id="postureCanvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Diana de Equilibrio</h2>
+            <p class="text-xs text-slate-400">Centro postural (&plusmn;30&deg;)</p>
+          </div>
+          <span id="accelBadge" class="mono text-xs text-slate-400">a: 0.00 m/s&sup2;</span>
+        </div>
+        <div class="relative h-72 w-full bg-slate-950 rounded-xl border border-slate-800 overflow-hidden flex items-center justify-center">
+          <canvas id="bullseyeCanvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exposition Notice -->
+    <div id="toastBanner" class="hidden rounded-xl px-4 py-3 text-sm font-medium border"></div>
+
+    <footer class="text-xs text-slate-500 flex flex-wrap justify-between gap-2 pt-1">
+      <span>Consejo: En Android Chrome abre por <span class="mono text-slate-400">https://</span> (o <span class="mono text-slate-400">localhost</span> con ADB), pulsa <strong>Activar Sensores del Tel&eacute;fono</strong>, coloca el celular en el visor VR y pulsa <strong>Entrar a VR Pantalla Dividida</strong>.</span>
+      <span id="hzReadout" class="mono text-slate-400">Frecuencia: -- Hz</span>
+    </footer>
+  </div>
+
+  <!-- SPLIT-SCREEN STEREOSCOPIC VR VIEW -->
+  <div id="vrView" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+    <div class="relative flex-1 grid grid-cols-2 w-full h-full overflow-hidden">
+      <div class="relative h-full w-full vr-eye-divider">
+        <canvas id="vrLeftCanvas" class="w-full h-full block"></canvas>
+      </div>
+      <div class="relative h-full w-full">
+        <canvas id="vrRightCanvas" class="w-full h-full block"></canvas>
+      </div>
+
+      <!-- Center Divider Guide -->
+      <div class="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 bg-slate-700/70"></div>
+
+      <!-- Floating VR Controls -->
+      <div class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+        <button id="btnVrExit" class="pointer-events-auto px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-white text-xs font-semibold border border-slate-700 backdrop-blur cursor-pointer">
+          Salir VR
+        </button>
+        <div class="flex items-center gap-2 pointer-events-auto">
+          <button id="btnVrCalibrate" class="px-3 py-1.5 rounded-lg bg-cyan-500/85 hover:bg-cyan-400 text-slate-950 text-xs font-semibold backdrop-blur cursor-pointer">
+            Calibrar
+          </button>
+          <button id="btnVrRecord" class="px-3 py-1.5 rounded-lg bg-emerald-600/85 hover:bg-emerald-500 text-white text-xs font-semibold backdrop-blur cursor-pointer">
+            Grabar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- State ---
+      const state = {
+        useSimulator: true,
+        sensorsActive: false,
+        inVR: false,
+        mode: 'balance', // 'balance' | 'dynamic'
+        massKg: 70,
+        leakAlpha: 0.97,
+        deadband: 0.15,
+
+        // Raw & calibrated orientation (deg)
+        rawOri: { alpha: 0, beta: 0, gamma: 0 },
+        zeroOri: { alpha: 0, beta: 0, gamma: 0 },
+        ori: { yaw: 0, pitch: 0, roll: 0 },
+
+        // Gyroscope (rad/s)
+        gyro: { x: 0, y: 0, z: 0, mag: 0, peak: 0 },
+
+        // Linear acceleration (m/s^2) & leaky-integrated velocity/momentum
+        accel: { x: 0, y: 0, z: 0, mag: 0 },
+        vel: { x: 0, y: 0, z: 0 },
+        momentum: { mag: 0, peak: 0 },
+
+        // Posture metrics
+        alignmentPct: 100,
+        postureStatus: 'Recto',
+        postureCue: 'Postura estable',
+        postureColor: '#34d399',
+
+        // Sway history for RMS & bullseye trail
+        history: [], // { t, gyroMag, momMag, pitch, roll }
+        maxHistoryMs: 5000,
+        swayWindow: [],
+
+        // Recording & CSV
+        recording: false,
+        recordStartMs: 0,
+        csvRows: [],
+
+        // Timing
+        lastMotionTs: null,
+        simPhase: 0,
+        sampleIntervals: [],
+        lastUiUpdate: 0
+      };
+
+      // --- DOM Refs ---
+      const el = {
+        dashboardView: document.getElementById('dashboardView'),
+        vrView: document.getElementById('vrView'),
+        sourceBadge: document.getElementById('sourceBadge'),
+        recordBadge: document.getElementById('recordBadge'),
+        statusDot: document.getElementById('statusDot'),
+        toastBanner: document.getElementById('toastBanner'),
+        hzReadout: document.getElementById('hzReadout'),
+
+        btnStartSensors: document.getElementById('btnStartSensors'),
+        btnSimulator: document.getElementById('btnSimulator'),
+        btnCalibrate: document.getElementById('btnCalibrate'),
+        btnEnterVR: document.getElementById('btnEnterVR'),
+        btnRecord: document.getElementById('btnRecord'),
+        btnExportCSV: document.getElementById('btnExportCSV'),
+        sampleCountLabel: document.getElementById('sampleCountLabel'),
+
+        btnVrExit: document.getElementById('btnVrExit'),
+        btnVrCalibrate: document.getElementById('btnVrCalibrate'),
+        btnVrRecord: document.getElementById('btnVrRecord'),
+
+        modeBalance: document.getElementById('modeBalance'),
+        modeDynamic: document.getElementById('modeDynamic'),
+        inputMass: document.getElementById('inputMass'),
+        massVal: document.getElementById('massVal'),
+        inputLeak: document.getElementById('inputLeak'),
+        leakVal: document.getElementById('leakVal'),
+        inputDeadband: document.getElementById('inputDeadband'),
+        deadbandVal: document.getElementById('deadbandVal'),
+
+        kpiAlignment: document.getElementById('kpiAlignment'),
+        kpiPostureBadge: document.getElementById('kpiPostureBadge'),
+        kpiCue: document.getElementById('kpiCue'),
+        kpiGyro: document.getElementById('kpiGyro'),
+        kpiGyroPeak: document.getElementById('kpiGyroPeak'),
+        kpiMomentum: document.getElementById('kpiMomentum'),
+        kpiMomentumPeak: document.getElementById('kpiMomentumPeak'),
+        kpiTilt: document.getElementById('kpiTilt'),
+        kpiYaw: document.getElementById('kpiYaw'),
+        kpiRms: document.getElementById('kpiRms'),
+        accelBadge: document.getElementById('accelBadge'),
+
+        postureCanvas: document.getElementById('postureCanvas'),
+        bullseyeCanvas: document.getElementById('bullseyeCanvas'),
+        vrLeftCanvas: document.getElementById('vrLeftCanvas'),
+        vrRightCanvas: document.getElementById('vrRightCanvas')
+      };
+
+      // --- Helpers ---
+      function showToast(msg, type) {
+        el.toastBanner.textContent = msg;
+        el.toastBanner.className = 'rounded-xl px-4 py-3 text-sm font-medium border ' + (
+          type === 'error'
+            ? 'bg-rose-500/15 text-rose-200 border-rose-500/40'
+            : type === 'success'
+            ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/40'
+            : 'bg-cyan-500/15 text-cyan-200 border-cyan-500/40'
+        );
+        el.toastBanner.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.toastBanner.classList.add('hidden'), 4500);
+      }
+
+      function wrapAngle(deg) {
+        let d = deg;
+        while (d > 180) d -= 360;
+        while (d < -180) d += 360;
+        return d;
+      }
+
+      function applyDeadband(val, threshold) {
+        return Math.abs(val) < threshold ? 0 : val;
+      }
+
+      function calibrateZero() {
+        state.zeroOri = { ...state.rawOri };
+        state.ori = { yaw: 0, pitch: 0, roll: 0 };
+        state.vel = { x: 0, y: 0, z: 0 };
+        state.momentum.mag = 0;
+        state.momentum.peak = 0;
+        state.gyro.peak = 0;
+        state.swayWindow = [];
+        updatePostureFeedback(0, 0);
+        showToast('Postura base y momento lineal calibrados a cero.', 'success');
+      }
+
+      function updateSampleRate(dtSec) {
+        if (dtSec <= 0 || dtSec > 0.5) return;
+        state.sampleIntervals.push(dtSec);
+        if (state.sampleIntervals.length > 30) state.sampleIntervals.shift();
+        const avg = state.sampleIntervals.reduce((a, b) => a + b, 0) / state.sampleIntervals.length;
+        el.hzReadout.textContent = 'Frecuencia: ' + Math.round(1 / avg) + ' Hz';
+      }
+
+      function updatePostureFeedback(pitchDeg, rollDeg) {
+        const totalTilt = Math.sqrt(pitchDeg * pitchDeg + rollDeg * rollDeg);
+        const pct = Math.max(0, Math.min(100, Math.round(100 - (totalTilt / 25) * 100)));
+        state.alignmentPct = pct;
+
+        if (totalTilt <= 5) {
+          state.postureStatus = 'Recto';
+          state.postureColor = '#34d399';
+          state.postureCue = 'Postura alineada';
+        } else if (totalTilt <= 12) {
+          state.postureStatus = 'Leve';
+          state.postureColor = '#fbbf24';
+          if (Math.abs(rollDeg) >= Math.abs(pitchDeg)) {
+            state.postureCue = rollDeg > 0 ? 'Enderezar a la izquierda' : 'Enderezar a la derecha';
+          } else {
+            state.postureCue = pitchDeg > 0 ? 'Erguir hacia atrás' : 'Erguir hacia adelante';
+          }
+        } else {
+          state.postureStatus = 'Desviado';
+          state.postureColor = '#fb7185';
+          if (Math.abs(rollDeg) >= Math.abs(pitchDeg)) {
+            state.postureCue = rollDeg > 0 ? '¡Corregir a la izquierda!' : '¡Corregir a la derecha!';
+          } else {
+            state.postureCue = pitchDeg > 0 ? '¡Inclinado adelante!' : '¡Inclinado atrás!';
+          }
+        }
+      }
+
+      // --- Core Physics & Sensor Step ---
+      function processSample(dtSec, wx, wy, wz, ax, ay, az, yawDeg, pitchDeg, rollDeg) {
+        const now = performance.now();
+        updateSampleRate(dtSec);
+
+        const gyroMag = Math.sqrt(wx * wx + wy * wy + wz * wz);
+        state.gyro.x = wx;
+        state.gyro.y = wy;
+        state.gyro.z = wz;
+        state.gyro.mag = gyroMag;
+        if (gyroMag > state.gyro.peak) state.gyro.peak = gyroMag;
+
+        const fx = applyDeadband(ax, state.deadband);
+        const fy = applyDeadband(ay, state.deadband);
+        const fz = applyDeadband(az, state.deadband);
+        state.accel = { x: fx, y: fy, z: fz, mag: Math.sqrt(fx * fx + fy * fy + fz * fz) };
+
+        const alpha = state.leakAlpha;
+        state.vel.x = alpha * state.vel.x + fx * dtSec;
+        state.vel.y = alpha * state.vel.y + fy * dtSec;
+        state.vel.z = alpha * state.vel.z + fz * dtSec;
+
+        const vMag = Math.sqrt(
+          state.vel.x * state.vel.x + state.vel.y * state.vel.y + state.vel.z * state.vel.z
+        );
+        const pMag = state.massKg * vMag;
+        state.momentum.mag = pMag;
+        if (pMag > state.momentum.peak) state.momentum.peak = pMag;
+
+        state.ori.yaw = yawDeg;
+        state.ori.pitch = pitchDeg;
+        state.ori.roll = rollDeg;
+        updatePostureFeedback(pitchDeg, rollDeg);
+
+        state.history.push({ t: now, gyroMag, momMag: pMag, pitch: pitchDeg, roll: rollDeg });
+        while (state.history.length > 0 && now - state.history[0].t > state.maxHistoryMs) {
+          state.history.shift();
+        }
+        state.swayWindow.push(gyroMag * gyroMag);
+        if (state.swayWindow.length > 100) state.swayWindow.shift();
+
+        if (state.recording) {
+          const tSec = ((now - state.recordStartMs) / 1000).toFixed(4);
+          state.csvRows.push([
+            tSec,
+            state.mode,
+            state.alignmentPct,
+            pitchDeg.toFixed(3),
+            yawDeg.toFixed(3),
+            rollDeg.toFixed(3),
+            wx.toFixed(4),
+            wy.toFixed(4),
+            wz.toFixed(4),
+            gyroMag.toFixed(4),
+            fx.toFixed(4),
+            fy.toFixed(4),
+            fz.toFixed(4),
+            state.vel.x.toFixed(4),
+            state.vel.y.toFixed(4),
+            state.vel.z.toFixed(4),
+            pMag.toFixed(3)
+          ].join(','));
+          el.sampleCountLabel.textContent = String(state.csvRows.length);
+          el.btnExportCSV.disabled = false;
+        }
+      }
+
+      // --- Real Android Chrome Sensors ---
+      function handleDeviceOrientation(e) {
+        if (state.useSimulator) return;
+        const a = e.alpha ?? 0;
+        const b = e.beta ?? 0;
+        const g = e.gamma ?? 0;
+        state.rawOri = { alpha: a, beta: b, gamma: g };
+      }
+
+      function handleDeviceMotion(e) {
+        if (state.useSimulator) return;
+        const now = performance.now();
+        const dtSec = state.lastMotionTs ? Math.min(0.1, (now - state.lastMotionTs) / 1000) : (e.interval ? e.interval / 1000 : 0.02);
+        state.lastMotionTs = now;
+
+        const degToRad = Math.PI / 180;
+        const rot = e.rotationRate || {};
+        const wx = (rot.beta || 0) * degToRad;
+        const wy = (rot.gamma || 0) * degToRad;
+        const wz = (rot.alpha || 0) * degToRad;
+
+        const acc = e.acceleration || e.accelerationIncludingGravity || {};
+        const ax = acc.x || 0;
+        const ay = acc.y || 0;
+        const az = acc.z || 0;
+
+        const yaw = wrapAngle(state.rawOri.alpha - state.zeroOri.alpha);
+        const pitch = wrapAngle(state.rawOri.beta - state.zeroOri.beta);
+        const roll = wrapAngle(state.rawOri.gamma - state.zeroOri.gamma);
+
+        processSample(dtSec, wx, wy, wz, ax, ay, az, yaw, pitch, roll);
+      }
+
+      async function enablePhoneSensors() {
+        try {
+          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            const res = await DeviceMotionEvent.requestPermission();
+            if (res !== 'granted') {
+              showToast('Permiso de sensores denegado.', 'error');
+              return;
+            }
+          }
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            await DeviceOrientationEvent.requestPermission();
+          }
+
+          if (!state.sensorsActive) {
+            window.addEventListener('deviceorientation', handleDeviceOrientation);
+            window.addEventListener('devicemotion', handleDeviceMotion);
+            state.sensorsActive = true;
+          }
+
+          state.useSimulator = false;
+          state.lastMotionTs = null;
+          updateSourceUI();
+          calibrateZero();
+          showToast('Sensores activos. Coloca el teléfono en el visor VR y pulsa Entrar a VR.', 'success');
+        } catch (err) {
+          showToast('No se pudo acceder a los sensores: ' + err.message, 'error');
+        }
+      }
+
+      function toggleSimulator() {
+        state.useSimulator = !state.useSimulator;
+        if (!state.useSimulator && !state.sensorsActive) {
+          enablePhoneSensors();
+          return;
+        }
+        updateSourceUI();
+      }
+
+      function updateSourceUI() {
+        if (state.useSimulator) {
+          el.btnSimulator.textContent = 'Simulador: ON';
+          el.btnSimulator.className = 'px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 font-semibold text-sm transition cursor-pointer';
+          el.sourceBadge.textContent = 'Simulador Activo';
+          el.sourceBadge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+          el.statusDot.className = 'inline-flex h-3 w-3 rounded-full bg-amber-400 animate-pulse';
+        } else {
+          el.btnSimulator.textContent = 'Simulador: OFF';
+          el.btnSimulator.className = 'px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold text-sm transition cursor-pointer';
+          el.sourceBadge.textContent = 'IMU Android en Vivo';
+          el.sourceBadge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          el.statusDot.className = 'inline-flex h-3 w-3 rounded-full bg-emerald-400 animate-pulse';
+        }
+      }
+
+      // --- Simulator Loop (50 Hz) ---
+      setInterval(() => {
+        if (!state.useSimulator) return;
+        const dt = 0.02;
+        state.simPhase += dt;
+        const t = state.simPhase;
+
+        if (state.mode === 'balance') {
+          const pitch = 2.6 * Math.sin(t * 1.1) + 0.8 * Math.sin(t * 3.1);
+          const roll = 3.2 * Math.cos(t * 0.9) + 0.6 * Math.sin(t * 2.4);
+          const yaw = 1.0 * Math.sin(t * 0.6);
+          const wx = (2.6 * 1.1 * Math.cos(t * 1.1) + 0.8 * 3.1 * Math.cos(t * 3.1)) * (Math.PI / 180);
+          const wy = (-3.2 * 0.9 * Math.sin(t * 0.9) + 0.6 * 2.4 * Math.cos(t * 2.4)) * (Math.PI / 180);
+          const wz = (1.0 * 0.6 * Math.cos(t * 0.6)) * (Math.PI / 180);
+          const ax = 0.11 * Math.sin(t * 2.1);
+          const ay = 0.07 * Math.cos(t * 1.8);
+          const az = 0.05 * Math.sin(t * 2.5);
+          processSample(dt, wx, wy, wz, ax, ay, az, yaw, pitch, roll);
+        } else {
+          const pitch = 14 * Math.sin(t * 1.6);
+          const roll = 13 * Math.sin(t * 1.1);
+          const yaw = 18 * Math.sin(t * 1.4);
+          const wx = (14 * 1.6 * Math.cos(t * 1.6)) * (Math.PI / 180);
+          const wy = (13 * 1.1 * Math.cos(t * 1.1)) * (Math.PI / 180);
+          const wz = (18 * 1.4 * Math.cos(t * 1.4)) * (Math.PI / 180);
+          const burst = Math.pow(Math.max(0, Math.sin(t * 1.8)), 2);
+          const ax = 2.6 * Math.sin(t * 1.8) * burst;
+          const ay = 3.5 * Math.cos(t * 2.0);
+          const az = 1.4 * Math.sin(t * 1.5);
+          processSample(dt, wx, wy, wz, ax, ay, az, yaw, pitch, roll);
+        }
+      }, 20);
+
+      // --- Mode & Parameters ---
+      function setMode(mode) {
+        state.mode = mode;
+        if (mode === 'balance') {
+          el.modeBalance.className = 'py-1.5 px-2 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 cursor-pointer';
+          el.modeDynamic.className = 'py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700 cursor-pointer';
+        } else {
+          el.modeDynamic.className = 'py-1.5 px-2 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer';
+          el.modeBalance.className = 'py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700 cursor-pointer';
+        }
+      }
+
+      function toggleRecording() {
+        state.recording = !state.recording;
+        if (state.recording) {
+          state.recordStartMs = performance.now();
+          state.csvRows = [];
+          el.sampleCountLabel.textContent = '0';
+          el.btnExportCSV.disabled = true;
+          el.btnRecord.textContent = 'Detener Grabación';
+          el.btnRecord.className = 'px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition cursor-pointer';
+          el.btnVrRecord.textContent = 'Detener';
+          el.btnVrRecord.className = 'px-3 py-1.5 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white text-xs font-semibold backdrop-blur cursor-pointer';
+          el.recordBadge.classList.remove('hidden');
+        } else {
+          el.btnRecord.textContent = 'Iniciar Grabación';
+          el.btnRecord.className = 'px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer';
+          el.btnVrRecord.textContent = 'Grabar';
+          el.btnVrRecord.className = 'px-3 py-1.5 rounded-lg bg-emerald-600/85 hover:bg-emerald-500 text-white text-xs font-semibold backdrop-blur cursor-pointer';
+          el.recordBadge.classList.add('hidden');
+          if (state.csvRows.length > 0) {
+            showToast('Se grabaron ' + state.csvRows.length + ' muestras. Listo para exportar CSV.', 'success');
+          }
+        }
+      }
+
+      function exportCSV() {
+        if (state.csvRows.length === 0) return;
+        const header = 'time_s,mode,alignment_pct,pitch_deg,yaw_deg,roll_deg,wx_rad_s,wy_rad_s,wz_rad_s,gyro_mag_rad_s,ax_m_s2,ay_m_s2,az_m_s2,vx_m_s,vy_m_s,vz_m_s,momentum_mag_kg_m_s';
+        const csv = header + '\n' + state.csvRows.join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'postura_vr_' + state.mode + '_' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // --- VR View Toggle ---
+      async function enterVR() {
+        state.inVR = true;
+        el.vrView.classList.remove('hidden');
+        try {
+          if (document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+          }
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape').catch(() => {});
+          }
+        } catch (_) {}
+        resizeAllCanvases();
+      }
+
+      async function exitVR() {
+        state.inVR = false;
+        el.vrView.classList.add('hidden');
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            await document.exitFullscreen();
+          }
+        } catch (_) {}
+        resizeAllCanvases();
+      }
+
+      // --- Canvas Sizing & Drawing ---
+      function fitCanvas(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(10, Math.floor(rect.width * dpr));
+        const h = Math.max(10, Math.floor(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        return { w, h, dpr };
+      }
+
+      function resizeAllCanvases() {
+        fitCanvas(el.postureCanvas);
+        fitCanvas(el.bullseyeCanvas);
+        if (state.inVR) {
+          fitCanvas(el.vrLeftCanvas);
+          fitCanvas(el.vrRightCanvas);
+        }
+      }
+
+      // Draws an intuitive general-posture silhouette (no joint sensors needed)
+      function drawPostureSilhouette(ctx, cx, baseY, scale, tiltDeg, color, isGhost, label) {
+        ctx.save();
+        ctx.translate(cx, baseY);
+
+        // Ideal vertical plumb line
+        if (!isGhost) {
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+          ctx.lineWidth = 1.5 * scale;
+          ctx.setLineDash([5 * scale, 4 * scale]);
+          ctx.beginPath();
+          ctx.moveTo(0, 8 * scale);
+          ctx.lineTo(0, -175 * scale);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Rotate whole general trunk+head around pelvis/feet anchor
+        const rad = (Math.max(-35, Math.min(35, tiltDeg)) * Math.PI) / 180;
+        ctx.rotate(rad);
+
+        ctx.strokeStyle = color;
+        ctx.fillStyle = isGhost ? 'rgba(148, 163, 184, 0.10)' : color + '28';
+        ctx.lineWidth = (isGhost ? 1.5 : 3) * scale;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Base stance / hips indicator
+        ctx.beginPath();
+        ctx.moveTo(-22 * scale, 0);
+        ctx.lineTo(22 * scale, 0);
+        ctx.stroke();
+
+        // Torso block (general trunk posture, no individual limb joints)
+        ctx.beginPath();
+        ctx.roundRect(-24 * scale, -108 * scale, 48 * scale, 102 * scale, 16 * scale);
+        ctx.fill();
+        ctx.stroke();
+
+        // Central spine alignment axis inside torso
+        ctx.beginPath();
+        ctx.moveTo(0, -6 * scale);
+        ctx.lineTo(0, -118 * scale);
+        ctx.stroke();
+
+        // Shoulders bar
+        ctx.beginPath();
+        ctx.moveTo(-34 * scale, -96 * scale);
+        ctx.lineTo(34 * scale, -96 * scale);
+        ctx.stroke();
+
+        // Head
+        ctx.beginPath();
+        ctx.arc(0, -138 * scale, 19 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+
+        if (label) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = `600 ${11 * scale}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(label, cx, baseY + 24 * scale);
+        }
+      }
+
+      function drawPosturePanel() {
+        const { w, h, dpr } = fitCanvas(el.postureCanvas);
+        const ctx = el.postureCanvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        const scale = Math.min(w / 560, h / 250);
+        const baseY = h * 0.74;
+        const leftCx = w * 0.28;
+        const rightCx = w * 0.72;
+
+        // Subtle floor line
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.06, baseY + 6 * scale);
+        ctx.lineTo(w * 0.94, baseY + 6 * scale);
+        ctx.stroke();
+
+        // Center divider
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, h * 0.10);
+        ctx.lineTo(w * 0.5, h * 0.88);
+        ctx.stroke();
+
+        // Frontal view (lateral lean = roll)
+        drawPostureSilhouette(ctx, leftCx, baseY, scale, 0, 'rgba(148,163,184,0.35)', true, null);
+        drawPostureSilhouette(ctx, leftCx, baseY, scale, state.ori.roll, state.postureColor, false, `Vista Frontal (Lateral: ${state.ori.roll.toFixed(1)}°)`);
+
+        // Sagittal / Side view (forward/back lean = pitch)
+        drawPostureSilhouette(ctx, rightCx, baseY, scale, 0, 'rgba(148,163,184,0.35)', true, null);
+        drawPostureSilhouette(ctx, rightCx, baseY, scale, state.ori.pitch, state.postureColor, false, `Vista Lateral (Frontal: ${state.ori.pitch.toFixed(1)}°)`);
+
+        // Top alignment pill
+        ctx.fillStyle = state.postureColor;
+        ctx.font = `700 ${13 * scale}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`${state.alignmentPct}% Alineado — ${state.postureCue}`, w * 0.5, 22 * scale);
+
+        // Momentum bar at bottom
+        const barW = w * 0.36;
+        const barH = 7 * scale;
+        const barX = w * 0.5 - barW / 2;
+        const barY = h - 16 * scale;
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+        ctx.fillRect(barX, barY, barW, barH);
+        const momRatio = Math.min(1, state.momentum.mag / 150);
+        ctx.fillStyle = '#34d399';
+        ctx.fillRect(barX, barY, barW * momRatio, barH);
+      }
+
+      function drawBullseye() {
+        const { w, h, dpr } = fitCanvas(el.bullseyeCanvas);
+        const ctx = el.bullseyeCanvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const maxR = Math.min(w, h) * 0.41;
+
+        // Safe green zone (5 deg) & warning ring (12 deg) & outer (30 deg)
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.10)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, maxR * (5 / 30), 0, Math.PI * 2);
+        ctx.fill();
+
+        const rings = [
+          { f: 5 / 30, col: 'rgba(52, 211, 153, 0.55)' },
+          { f: 12 / 30, col: 'rgba(251, 191, 36, 0.40)' },
+          { f: 1.0, col: 'rgba(148, 163, 184, 0.25)' }
+        ];
+        ctx.lineWidth = 1.2 * dpr;
+        rings.forEach(r => {
+          ctx.strokeStyle = r.col;
+          ctx.beginPath();
+          ctx.arc(cx, cy, maxR * r.f, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        // Crosshair
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+        ctx.beginPath();
+        ctx.moveTo(cx - maxR, cy);
+        ctx.lineTo(cx + maxR, cy);
+        ctx.moveTo(cx, cy - maxR);
+        ctx.lineTo(cx, cy + maxR);
+        ctx.stroke();
+
+        // Trail
+        const trail = state.history.slice(-40);
+        if (trail.length > 1) {
+          ctx.strokeStyle = 'rgba(34,211,238,0.40)';
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.beginPath();
+          trail.forEach((pt, i) => {
+            const px = cx + Math.max(-1, Math.min(1, pt.roll / 30)) * maxR;
+            const py = cy + Math.max(-1, Math.min(1, pt.pitch / 30)) * maxR;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+        }
+
+        // Current posture dot
+        const dx = cx + Math.max(-1, Math.min(1, state.ori.roll / 30)) * maxR;
+        const dy = cy + Math.max(-1, Math.min(1, state.ori.pitch / 30)) * maxR;
+        ctx.fillStyle = state.postureColor;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 7 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // VR Stereoscopic View: Patient sees their own general posture silhouette + vertical alignment guide
+      function drawVrEye(canvas, eyeOffsetPx) {
+        const { w, h, dpr } = fitCanvas(canvas);
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2 + eyeOffsetPx * dpr;
+        const cy = h / 2;
+
+        // Calibrated background horizon
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((-state.ori.roll * Math.PI) / 180);
+        const pitchOffset = (state.ori.pitch / 45) * (h * 0.35);
+
+        ctx.fillStyle = '#0a1424';
+        ctx.fillRect(-w * 1.5, -h * 1.5 + pitchOffset, w * 3, h * 1.5);
+        ctx.fillStyle = '#060c16';
+        ctx.fillRect(-w * 1.5, pitchOffset, w * 3, h * 1.5);
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(-w, pitchOffset);
+        ctx.lineTo(w, pitchOffset);
+        ctx.stroke();
+        ctx.restore();
+
+        // Patient's live general posture mirror inside VR
+        const scale = Math.min(w / 280, h / 260);
+        const avatarBaseY = h * 0.72;
+        drawPostureSilhouette(ctx, cx, avatarBaseY, scale, 0, 'rgba(148,163,184,0.32)', true, null);
+        drawPostureSilhouette(ctx, cx, avatarBaseY, scale, state.ori.roll, state.postureColor, false, null);
+
+        // Forward/backward lean indicator bar on the side of the avatar
+        const pitchNorm = Math.max(-1, Math.min(1, state.ori.pitch / 25));
+        const meterX = cx + 68 * scale;
+        const meterY = avatarBaseY - 95 * scale;
+        const meterH = 70 * scale;
+        ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(meterX, meterY - meterH / 2);
+        ctx.lineTo(meterX, meterY + meterH / 2);
+        ctx.stroke();
+        ctx.fillStyle = state.postureColor;
+        ctx.beginPath();
+        ctx.arc(meterX, meterY + pitchNorm * (meterH / 2), 4.5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Compact stereoscopic HUD
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        const boxW = Math.min(w * 0.78, 210 * dpr);
+        const boxH = 52 * dpr;
+        ctx.fillRect(cx - boxW / 2, h - boxH - 14 * dpr, boxW, boxH);
+        ctx.fillStyle = state.postureColor;
+        ctx.font = `700 ${11.5 * dpr}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          `${state.alignmentPct}% Recto  •  ${state.postureCue}`,
+          cx,
+          h - boxH + 6 * dpr
+        );
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = `500 ${10 * dpr}px Inter, sans-serif`;
+        ctx.fillText(
+          `p: ${state.momentum.mag.toFixed(1)} kg·m/s  |  ω: ${state.gyro.mag.toFixed(2)} rad/s`,
+          cx,
+          h - boxH + 24 * dpr
+        );
+      }
+
+      // --- Render Loop ---
+      function renderFrame(now) {
+        if (now - state.lastUiUpdate > 50) {
+          state.lastUiUpdate = now;
+          el.kpiAlignment.textContent = `${state.alignmentPct}%`;
+          el.kpiAlignment.style.color = state.postureColor;
+          el.kpiPostureBadge.textContent = state.postureStatus;
+          el.kpiPostureBadge.style.color = state.postureColor;
+          el.kpiCue.textContent = state.postureCue;
+
+          el.kpiGyro.textContent = state.gyro.mag.toFixed(2);
+          el.kpiGyroPeak.textContent = state.gyro.peak.toFixed(2);
+          el.kpiMomentum.textContent = state.momentum.mag.toFixed(1);
+          el.kpiMomentumPeak.textContent = state.momentum.peak.toFixed(1);
+          el.kpiTilt.textContent = `${state.ori.pitch.toFixed(1)}° / ${state.ori.roll.toFixed(1)}°`;
+          el.kpiYaw.textContent = `${state.ori.yaw.toFixed(1)}°`;
+          el.accelBadge.textContent = `a: ${state.accel.mag.toFixed(2)} m/s²`;
+
+          if (state.swayWindow.length > 0) {
+            const meanSq = state.swayWindow.reduce((a, b) => a + b, 0) / state.swayWindow.length;
+            el.kpiRms.textContent = Math.sqrt(meanSq).toFixed(3);
+          }
+
+          if (state.recording) {
+            const sec = Math.floor((now - state.recordStartMs) / 1000);
+            const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+            const ss = String(sec % 60).padStart(2, '0');
+            el.recordBadge.textContent = `REC ${mm}:${ss}`;
+          }
+        }
+
+        if (state.inVR) {
+          drawVrEye(el.vrLeftCanvas, 4);
+          drawVrEye(el.vrRightCanvas, -4);
+        } else {
+          drawPosturePanel();
+          drawBullseye();
+        }
+        requestAnimationFrame(renderFrame);
+      }
+
+      // --- Event Listeners ---
+      el.btnStartSensors.addEventListener('click', enablePhoneSensors);
+      el.btnSimulator.addEventListener('click', toggleSimulator);
+      el.btnCalibrate.addEventListener('click', calibrateZero);
+      el.btnEnterVR.addEventListener('click', enterVR);
+      el.btnVrExit.addEventListener('click', exitVR);
+      el.btnVrCalibrate.addEventListener('click', calibrateZero);
+      el.btnRecord.addEventListener('click', toggleRecording);
+      el.btnVrRecord.addEventListener('click', toggleRecording);
+      el.btnExportCSV.addEventListener('click', exportCSV);
+
+      el.modeBalance.addEventListener('click', () => setMode('balance'));
+      el.modeDynamic.addEventListener('click', () => setMode('dynamic'));
+
+      el.inputMass.addEventListener('input', (e) => {
+        state.massKg = Number(e.target.value);
+        el.massVal.textContent = state.massKg + ' kg';
+      });
+      el.inputLeak.addEventListener('input', (e) => {
+        state.leakAlpha = Number(e.target.value);
+        el.leakVal.textContent = state.leakAlpha.toFixed(3);
+      });
+      el.inputDeadband.addEventListener('input', (e) => {
+        state.deadband = Number(e.target.value);
+        el.deadbandVal.textContent = state.deadband.toFixed(2);
+      });
+
+      window.addEventListener('resize', resizeAllCanvases);
+      window.addEventListener('load', () => {
+        resizeAllCanvases();
+        requestAnimationFrame(renderFrame);
+      });
+    })();
+  </script>
+</body>
+</html>
